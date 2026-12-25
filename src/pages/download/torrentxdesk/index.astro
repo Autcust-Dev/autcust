@@ -147,6 +147,18 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 				background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 				border-bottom: 1px solid rgba(244, 240, 230, 0.08);
 			}
+			.nav-left { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
+			/* Same look as the site's "Go Back" button on other pages, sized for the top bar. */
+			.nav-back {
+				display: inline-flex; align-items: center; gap: 6px; padding: 0.4rem 0.8rem 0.4rem 0.6rem;
+				border-radius: 10px; border: 1px solid var(--border-color); background: var(--glass-bg);
+				color: var(--text-main); font-size: 0.9rem; font-weight: 500;
+				transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+			}
+			.nav-back svg { width: 18px; height: 18px; transition: transform 0.25s ease; }
+			.nav-back:hover { background: var(--glass-bg-hover); border-color: var(--accent-primary); color: var(--accent-primary); }
+			.nav-back:hover svg { transform: translateX(-3px); }
+			.nav-back:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 			.nav-brand { display: flex; align-items: center; gap: 0.6rem; color: #fff; font-weight: 600; }
 			.nav-brand:hover { color: #fff; }
 			.nav-brand .crumb { color: var(--text-muted); font-weight: 400; }
@@ -400,6 +412,8 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 				.cta { width: 100%; }
 				.store { padding: 2rem 1.5rem; }
 				.nav-brand .crumb { display: none; }
+				.nav-back { padding: 0.45rem; }
+				.nav-back-label { display: none; }
 				.dialog-head, .dialog-body { padding-left: 1.25rem; padding-right: 1.25rem; }
 			}
 		</style>
@@ -435,10 +449,19 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 
 		<div class="page">
 			<header class="nav">
+				<div class="nav-left">
+				<a href="/" class="nav-back" id="nav-back" aria-label="Go back">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<line x1="19" y1="12" x2="5" y2="12"></line>
+						<polyline points="12 19 5 12 12 5"></polyline>
+					</svg>
+					<span class="nav-back-label">Back</span>
+				</a>
 				<a href="/" class="nav-brand" aria-label="Autcust home">
 					<img class="nav-logo" src="/icons/torrentxdesk-128.png" width="30" height="30" alt="" aria-hidden="true" />
 					<span>Autcust <span class="crumb">/ TorrentXDesk</span></span>
 				</a>
+				</div>
 				<nav class="nav-links" aria-label="Page sections">
 					<a href="#features">Features</a>
 					<a href="#install">Install</a>
@@ -712,6 +735,18 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 		<InstallGuides />
 
 		<script>
+			// ---------- Back button ----------
+			// Came from another page on this site: go back there. Otherwise (Google, a shared link,
+			// a new tab) the link's normal target, the home page, is used.
+			document.getElementById('nav-back')?.addEventListener('click', (e) => {
+				let sameSite = false;
+				try { sameSite = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch {}
+				if (sameSite && history.length > 1) {
+					e.preventDefault();
+					history.back();
+				}
+			});
+
 			// ---------- Install guide dialog ----------
 			const dialog = document.getElementById('guide') as HTMLDialogElement | null;
 			const titleEl = document.getElementById('guide-title');
