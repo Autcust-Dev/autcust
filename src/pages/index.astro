@@ -133,6 +133,16 @@ try {
 				background: var(--border-color);
 				margin: 1rem 0;
 			}
+
+			/* Agentic build: while the swarm builds the menu, items wait hidden until their cursors land. */
+			.menu-content.mb-building :is(.menu-label, .menu-link, .divider-small):not(.mb-done) {
+				opacity: 0;
+				transform: translateX(-10px);
+				filter: blur(2px);
+			}
+			.menu-content .mb-r {
+				transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.45s ease;
+			}
 		</style>
 		<!--
 			Genie scroll effect: each block pours up out of a narrow point as it scrolls into view and
@@ -252,6 +262,28 @@ try {
 				)}
 			</div>
 		</nav>
+
+		<script>
+			// Agentic build effect for the menu. The swarm code is loaded only when the menu is first
+			// opened, so the home page itself loads no extra JavaScript for it.
+			const toggle = document.getElementById('menu-toggle') as HTMLInputElement | null;
+			const menu = document.querySelector<HTMLElement>('.menu-content');
+			const trigger = document.querySelector<HTMLElement>('label.menu-icon');
+			const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+			if (toggle && menu && !reduceMotion) {
+				toggle.addEventListener('change', () => {
+					if (toggle.checked) {
+						menu.classList.add('mb-building'); // hide items from the very first frame
+						import('../lib/menuSwarm')
+							.then((m) => { if (toggle.checked) m.buildMenu(menu, trigger); })
+							.catch(() => menu.classList.remove('mb-building')); // never leave the menu empty
+					} else {
+						import('../lib/menuSwarm').then((m) => m.cancelMenuBuild(menu)).catch(() => {});
+					}
+				});
+			}
+		</script>
 
 		<main class="container text-center" style="max-width: 1000px; padding: 2rem; margin: auto;">
 			<div class="home-genie" style="padding: 4rem 1rem; margin-bottom: 2rem;" set:html={homeHtml}></div>
