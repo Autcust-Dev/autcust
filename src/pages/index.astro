@@ -12,7 +12,13 @@ let apps: any[] = [];
 let docs: any[] = [];
 
 try {
-	const homeDoc = await db.collection('site_content').doc('home').get();
+	// The four lookups run at the same time instead of one after another.
+	const [homeDoc, appsSnapshot, docsSnapshot, policiesSnapshot] = await Promise.all([
+		db.collection('site_content').doc('home').get(),
+		db.collection('apps').get(),
+		db.collection('docs').get(),
+		db.collection('policies').get(),
+	]);
 	if (homeDoc.exists) {
 		const data = homeDoc.data();
 		if (data?.homeHtml) {
@@ -22,13 +28,10 @@ try {
 		}
 	}
 
-	const appsSnapshot = await db.collection('apps').get();
 	apps = appsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
-	const docsSnapshot = await db.collection('docs').get();
 	docs = docsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
-	const policiesSnapshot = await db.collection('policies').get();
 	policies = policiesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 } catch (e) {
 	console.error('Error fetching data from Firestore:', e);

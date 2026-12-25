@@ -8,5 +8,10 @@ export default defineConfig({
   output: 'server',
   adapter: cloudflare({
     imageService: 'passthrough'
-  })
+  }),
+  build: {
+    // Put the CSS straight into each page instead of a separate file the browser must fetch
+    // before it can show anything (removes a render-blocking request).
+    inlineStylesheets: 'always'
+  }
 });

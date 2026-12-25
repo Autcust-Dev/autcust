@@ -20,10 +20,20 @@ type DocumentData = Record<string, any>;
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
-async function getAccessToken(): Promise<string> {
+let tokenInFlight: Promise<string> | null = null;
+
+/** One token request at a time: parallel lookups on a fresh Worker share the same request. */
+function getAccessToken(): Promise<string> {
   if (cachedToken && cachedToken.expiresAt - 60_000 > Date.now()) {
-    return cachedToken.token;
+    return Promise.resolve(cachedToken.token);
   }
+  if (!tokenInFlight) {
+    tokenInFlight = fetchAccessToken().finally(() => { tokenInFlight = null; });
+  }
+  return tokenInFlight;
+}
+
+async function fetchAccessToken(): Promise<string> {
 
   const clientEmail = getEnv('FIREBASE_CLIENT_EMAIL');
   const privateKeyRaw = getEnv('FIREBASE_PRIVATE_KEY');
@@ -172,6 +182,28 @@ function idFromName(name: string): string {
   return decodeURIComponent(name.substring(name.lastIndexOf('/') + 1));
 }
 
+// ---------- Short read cache ----------
+// Reads are kept for a few seconds per Worker instance, so bursts of visits don't each wait on
+// Firestore. Writes clear the affected entries. Login codes (otps) are never cached.
+const READ_TTL_MS = 20_000;
+const readCache = new Map<string, { at: number; value: Promise<unknown> }>();
+const NO_CACHE_COLLECTIONS = new Set(['otps']);
+
+function cached<T>(key: string, collectionId: string, load: () => Promise<T>): Promise<T> {
+  if (NO_CACHE_COLLECTIONS.has(collectionId)) return load();
+  const hit = readCache.get(key);
+  if (hit && Date.now() - hit.at < READ_TTL_MS) return hit.value as Promise<T>;
+  const value = load();
+  readCache.set(key, { at: Date.now(), value });
+  value.catch(() => readCache.delete(key)); // never cache failures
+  return value;
+}
+
+function invalidate(collectionId: string, docId: string) {
+  readCache.delete(`doc:${collectionId}/${docId}`);
+  readCache.delete(`list:${collectionId}`);
+}
+
 export class DocumentReference {
   constructor(
     private readonly collectionId: string,
@@ -182,7 +214,11 @@ export class DocumentReference {
     return `${encodeURIComponent(this.collectionId)}/${encodeURIComponent(this.id)}`;
   }
 
-  async get(): Promise<DocumentSnapshot> {
+  get(): Promise<DocumentSnapshot> {
+    return cached(`doc:${this.collectionId}/${this.id}`, this.collectionId, () => this.fetchDoc());
+  }
+
+  private async fetchDoc(): Promise<DocumentSnapshot> {
     const res = await firestoreFetch(this.path);
     if (res.status === 404) return new DocumentSnapshot(this.id, undefined);
     await ensureOk(res, 'get');
@@ -204,10 +240,12 @@ export class DocumentReference {
       body: JSON.stringify({ fields: encodeFields(data) }),
     });
     await ensureOk(res, 'set');
+    invalidate(this.collectionId, this.id);
   }
 
   async delete(): Promise<void> {
     const res = await firestoreFetch(this.path, { method: 'DELETE' });
+    invalidate(this.collectionId, this.id);
     if (res.status === 404) return;
     await ensureOk(res, 'delete');
   }
@@ -220,7 +258,11 @@ export class CollectionReference {
     return new DocumentReference(this.id, docId);
   }
 
-  async get(): Promise<QuerySnapshot> {
+  get(): Promise<QuerySnapshot> {
+    return cached(`list:${this.id}`, this.id, () => this.fetchList());
+  }
+
+  private async fetchList(): Promise<QuerySnapshot> {
     const docs: DocumentSnapshot[] = [];
     let pageToken: string | undefined;
     do {
