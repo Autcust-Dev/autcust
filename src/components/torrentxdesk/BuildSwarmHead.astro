@@ -1,0 +1,32 @@
+---
+// Goes in <head>. Hides the blocks that <BuildSwarm /> will build *before* the page paints, so there
+// is no flash of content. Skipped for reduced-motion visitors. Failsafe: if the swarm script hasn't
+// started within 3 seconds, everything is shown normally.
+---
+
+<script is:inline>
+	(function () {
+		if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		var html = document.documentElement;
+		html.classList.add('txb');
+		setTimeout(function () { if (!window.__txbStarted) html.classList.remove('txb'); }, 3000);
+	})();
+</script>
+
+<style is:global>
+	/* Must match SELECTOR in BuildSwarm.astro */
+	html.txb :is(
+		.nav, .hero .store-pill, .hero h1, .hero .lead, .hero [data-hero], .hero .hero-links,
+		.hero .glance, .section .eyebrow, .section-title, .section-sub, .tabs, .file, .notice,
+		.feature, .install, .store, .faq details, .foot
+	):not(.txb-done) {
+		opacity: 0;
+		transform: translateY(12px) scale(0.985);
+		filter: blur(3px);
+	}
+	/* The page's own fade-in would fight the build; the swarm replaces it. */
+	html.txb .rise { animation: none; }
+	html.txb .txb-r {
+		transition: opacity 0.55s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.55s ease;
+	}
+</style>

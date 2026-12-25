@@ -1,6 +1,8 @@
 ---
 import SEO from '../../../components/SEO.astro';
 import InstallGuides from '../../../components/torrentxdesk/InstallGuides.astro';
+import BuildSwarm from '../../../components/torrentxdesk/BuildSwarm.astro';
+import BuildSwarmHead from '../../../components/torrentxdesk/BuildSwarmHead.astro';
 import '../../../styles/global.css';
 import { getLatestRelease, sitePath, formatSize, type Release, type ReleaseFile } from '../../../lib/torrentxdesk';
 
@@ -121,6 +123,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 		<meta name="theme-color" content="#000000" />
 		<meta name="keywords" content="TorrentXDesk, torrent client, BitTorrent client, Windows torrent client, Linux torrent client, magnet links, download torrents, Autcust" />
 		<script is:inline type="application/ld+json" set:html={jsonLdHtml} />
+		<BuildSwarmHead />
 		<style is:global>
 			body {
 				background:
@@ -829,5 +832,8 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 				});
 			}
 		</script>
+
+		<!-- After the page script, so the right tab and hero button are already chosen. -->
+		<BuildSwarm />
 	</body>
 </html>

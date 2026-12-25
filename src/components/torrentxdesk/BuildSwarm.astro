@@ -1,0 +1,210 @@
+---
+// "Build swarm": tens to hundreds of tiny cursors fly in and assemble the page, block by block.
+// Each block (heading, card, button row…) gets its own group of cursors; it appears once they land.
+// Blocks further down build as they scroll into view.
+//
+// Performance: all cursors are drawn on ONE canvas, and the animation loop stops when idle.
+// Safety: the page is hidden only if <BuildSwarmHead /> ran in <head> (it adds `txb` to <html>),
+// and it is always revealed after a few seconds even if this script never runs.
+// Visitors who prefer reduced motion get the normal page with no animation.
+---
+
+<canvas id="txb-canvas" aria-hidden="true"></canvas>
+
+<style is:global>
+	#txb-canvas {
+		position: fixed;
+		inset: 0;
+		width: 100vw;
+		height: 100vh;
+		z-index: 950; /* below the install-guide dialog, above content */
+		pointer-events: none;
+	}
+	html:not(.txb) #txb-canvas { display: none; }
+</style>
+
+<script>
+	const html = document.documentElement;
+	const canvas = document.getElementById('txb-canvas') as HTMLCanvasElement | null;
+
+	// Blocks that get built. Must match the selector list in BuildSwarmHead.astro.
+	const SELECTOR = [
+		'.nav', '.hero .store-pill', '.hero h1', '.hero .lead', '.hero [data-hero]', '.hero .hero-links',
+		'.hero .glance', '.section .eyebrow', '.section-title', '.section-sub', '.tabs', '.file', '.notice',
+		'.feature', '.install', '.store', '.faq details', '.foot',
+	].join(', ');
+
+	if (html.classList.contains('txb') && canvas) {
+		(window as any).__txbStarted = true;
+		start(canvas);
+	}
+
+	function start(canvas: HTMLCanvasElement) {
+		const ctx = canvas.getContext('2d')!;
+		const mobile = window.innerWidth < 720;
+		const COLORS = ['#f4f0e6', '#f4f0e6', '#f4f0e6', '#ffffff', '#c9b8ff', '#9fe3c8'];
+		const MAX_ACTIVE = mobile ? 220 : 480;
+
+		// Cursor arrow (tip at 0,0), about 13px tall.
+		const ARROW = new Path2D('M0 0 L0 12.5 L3.3 9.6 L5.6 14.6 L7.7 13.7 L5.4 8.8 L9.6 8.8 Z');
+
+		type Piece = { el: HTMLElement; built: boolean; arrived: number; total: number; outline: number; color: string };
+		type Cursor = {
+			piece: Piece;
+			sx: number; sy: number;           // start (viewport px)
+			fx: number; fy: number;           // landing spot as a fraction of the block
+			ex: number; ey: number;           // exit point
+			t0: number; fly: number; work: number; leave: number;
+			color: string; scale: number; arrived: boolean;
+		};
+
+		let dpr = 1;
+		function resize() {
+			dpr = Math.min(window.devicePixelRatio || 1, 2);
+			canvas.width = Math.round(window.innerWidth * dpr);
+			canvas.height = Math.round(window.innerHeight * dpr);
+		}
+		resize();
+		window.addEventListener('resize', resize);
+
+		const rand = (a: number, b: number) => a + Math.random() * (b - a);
+		const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+		const easeIn = (t: number) => t * t;
+
+		const cursors: Cursor[] = [];
+		const pieces: Piece[] = [];
+
+		function reveal(p: Piece) {
+			if (p.built) return;
+			p.built = true;
+			p.el.classList.add('txb-done', 'txb-r');
+			setTimeout(() => p.el.classList.remove('txb-r'), 800);
+		}
+
+		// Blocks that aren't visible right now (closed tab panels, the other OS's hero button) are
+		// shown straight away, so they're never stuck invisible when the visitor switches.
+		const all = Array.from(document.querySelectorAll<HTMLElement>(SELECTOR));
+		for (const el of all) {
+			const r = el.getBoundingClientRect();
+			if (r.width === 0 || r.height === 0) el.classList.add('txb-done');
+			else pieces.push({ el, built: false, arrived: 0, total: 0, outline: 0, color: COLORS[Math.floor(Math.random() * COLORS.length)] });
+		}
+
+		function edgePoint(): [number, number] {
+			const w = window.innerWidth, h = window.innerHeight, m = 30;
+			switch (Math.floor(Math.random() * 4)) {
+				case 0: return [rand(-m, w + m), -m];
+				case 1: return [w + m, rand(-m, h + m)];
+				case 2: return [rand(-m, w + m), h + m];
+				default: return [-m, rand(-m, h + m)];
+			}
+		}
+
+		function spawn(p: Piece, delay: number) {
+			const r = p.el.getBoundingClientRect();
+			const area = Math.min(r.width, window.innerWidth) * Math.min(r.height, window.innerHeight);
+			let n = Math.round(area / (mobile ? 9000 : 5200));
+			n = Math.max(mobile ? 3 : 4, Math.min(mobile ? 14 : 28, n));
+			n = Math.min(n, Math.max(0, MAX_ACTIVE - cursors.length));
+			if (n === 0) { reveal(p); return; }
+			p.total = n;
+			const now = performance.now();
+			for (let i = 0; i < n; i++) {
+				const [sx, sy] = edgePoint();
+				const [ex, ey] = edgePoint();
+				cursors.push({
+					piece: p, sx, sy, ex, ey,
+					fx: Math.random(), fy: Math.random(),
+					t0: now + delay + rand(0, 300),
+					fly: rand(480, 860), work: rand(260, 620), leave: rand(480, 780),
+					color: Math.random() < 0.5 ? p.color : COLORS[Math.floor(Math.random() * COLORS.length)],
+					scale: rand(0.85, 1.15), arrived: false,
+				});
+			}
+			kick();
+		}
+
+		// Build blocks as they come into view; blocks entering together are staggered top to bottom.
+		const io = new IntersectionObserver((entries) => {
+			const entering = entries.filter((e) => e.isIntersecting).map((e) => pieces.find((p) => p.el === e.target)!).filter(Boolean);
+			entering.sort((a, b) => a.el.getBoundingClientRect().top - b.el.getBoundingClientRect().top);
+			entering.forEach((p, i) => { io.unobserve(p.el); spawn(p, i * 70); });
+		}, { rootMargin: '0px 0px -6% 0px', threshold: 0.12 });
+		pieces.forEach((p) => io.observe(p.el));
+
+		let running = false;
+		function kick() { if (!running) { running = true; requestAnimationFrame(frame); } }
+
+		function frame(now: number) {
+			const w = window.innerWidth, h = window.innerHeight;
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			ctx.clearRect(0, 0, w, h);
+
+			// Scaffold outline while a block is being built, fading out after it appears.
+			for (const p of pieces) {
+				const target = p.total && !p.built && p.arrived > 0 ? 1 : 0;
+				p.outline += (target - p.outline) * 0.18;
+				if (p.outline > 0.02) {
+					const r = p.el.getBoundingClientRect();
+					if (r.bottom < 0 || r.top > h) continue;
+					ctx.globalAlpha = 0.5 * p.outline;
+					ctx.strokeStyle = p.color;
+					ctx.setLineDash([5, 5]);
+					ctx.lineWidth = 1;
+					ctx.strokeRect(r.left - 4.5, r.top - 4.5, r.width + 9, r.height + 9);
+				}
+			}
+			ctx.setLineDash([]);
+
+			for (let i = cursors.length - 1; i >= 0; i--) {
+				const c = cursors[i];
+				const t = now - c.t0;
+				if (t < 0) continue;
+				const r = c.piece.el.getBoundingClientRect();
+				const tx = r.left + c.fx * r.width;
+				const ty = r.top + c.fy * Math.min(r.height, h);
+				let x: number, y: number, alpha = 1;
+
+				if (t < c.fly) {
+					const k = easeInOut(t / c.fly);
+					// Slight curve so the swarm doesn't fly in dead-straight lines.
+					const bend = Math.sin(k * Math.PI) * 40 * (c.fx - 0.5);
+					x = c.sx + (tx - c.sx) * k + bend;
+					y = c.sy + (ty - c.sy) * k - bend * 0.5;
+				} else if (t < c.fly + c.work) {
+					if (!c.arrived) {
+						c.arrived = true;
+						c.piece.arrived++;
+						if (c.piece.arrived >= Math.ceil(c.piece.total * 0.6)) reveal(c.piece);
+					}
+					// "Working": small taps around the landing spot.
+					const wt = (t - c.fly) / 90;
+					x = tx + Math.sin(wt * 2.1 + c.fx * 9) * 2.2;
+					y = ty + Math.cos(wt * 2.7 + c.fy * 9) * 1.6;
+				} else if (t < c.fly + c.work + c.leave) {
+					const k = easeIn((t - c.fly - c.work) / c.leave);
+					x = tx + (c.ex - tx) * k;
+					y = ty + (c.ey - ty) * k;
+					alpha = 1 - k;
+				} else {
+					cursors.splice(i, 1);
+					continue;
+				}
+
+				ctx.globalAlpha = alpha;
+				ctx.setTransform(dpr * c.scale, 0, 0, dpr * c.scale, x * dpr, y * dpr);
+				ctx.fillStyle = c.color;
+				ctx.fill(ARROW);
+				ctx.lineWidth = 1.1;
+				ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+				ctx.stroke(ARROW);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			}
+			ctx.globalAlpha = 1;
+
+			const outlinesFading = pieces.some((p) => p.outline > 0.02);
+			if (cursors.length || outlinesFading) requestAnimationFrame(frame);
+			else { running = false; ctx.clearRect(0, 0, w, h); }
+		}
+	}
+</script>
