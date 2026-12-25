@@ -14,9 +14,7 @@
 <style is:global>
 	#txb-canvas {
 		position: fixed;
-		inset: 0;
-		width: 100vw;
-		height: 100vh;
+		inset: 0; /* covers the visible screen without vw/vh */
 		z-index: 950; /* below the install-guide dialog, above content */
 		pointer-events: none;
 	}
@@ -43,10 +41,32 @@
 		const ctx = canvas.getContext('2d')!;
 		const mobile = window.innerWidth < 720;
 		const COLORS = ['#f4f0e6', '#f4f0e6', '#f4f0e6', '#ffffff', '#c9b8ff', '#9fe3c8'];
-		const MAX_ACTIVE = mobile ? 220 : 480;
+		const MAX_ACTIVE = mobile ? 180 : 360;
 
 		// Cursor arrow (tip at 0,0), about 13px tall.
 		const ARROW = new Path2D('M0 0 L0 12.5 L3.3 9.6 L5.6 14.6 L7.7 13.7 L5.4 8.8 L9.6 8.8 Z');
+
+		// 60fps: draw each cursor colour once into a tiny sprite, then stamp copies with drawImage,
+		// which is far cheaper than filling and outlining a vector path hundreds of times per frame.
+		const SPRITE_PX = 18; // logical px, includes room for the outline
+		const sprites = new Map<string, HTMLCanvasElement>();
+		function spriteFor(color: string): HTMLCanvasElement {
+			let sc = sprites.get(color);
+			if (!sc) {
+				sc = document.createElement('canvas');
+				const scale = Math.min(window.devicePixelRatio || 1, 2) * 1.2; // headroom for the largest cursors
+				sc.width = sc.height = Math.ceil(SPRITE_PX * scale);
+				const sx = sc.getContext('2d')!;
+				sx.setTransform(scale, 0, 0, scale, 1.5 * scale, 1.5 * scale);
+				sx.fillStyle = color;
+				sx.fill(ARROW);
+				sx.lineWidth = 1.1;
+				sx.strokeStyle = 'rgba(0,0,0,0.85)';
+				sx.stroke(ARROW);
+				sprites.set(color, sc);
+			}
+			return sc;
+		}
 
 		type Piece = { el: HTMLElement; built: boolean; arrived: number; total: number; outline: number; color: string };
 		type Cursor = {
@@ -100,11 +120,15 @@
 			}
 		}
 
-		function spawn(p: Piece, delay: number) {
+		// The first screen gets the full swarm; sections built later while scrolling get a lighter one,
+		// so scrolling stays at 60fps.
+		let firstBatchDone = false;
+		function spawn(p: Piece, delay: number, density = 1) {
 			const r = p.el.getBoundingClientRect();
 			const area = Math.min(r.width, window.innerWidth) * Math.min(r.height, window.innerHeight);
 			let n = Math.round(area / (mobile ? 9000 : 5200));
 			n = Math.max(mobile ? 3 : 4, Math.min(mobile ? 14 : 28, n));
+			n = Math.max(3, Math.round(n * density));
 			n = Math.min(n, Math.max(0, MAX_ACTIVE - cursors.length));
 			if (n === 0) { reveal(p); return; }
 			p.total = n;
@@ -128,7 +152,9 @@
 		const io = new IntersectionObserver((entries) => {
 			const entering = entries.filter((e) => e.isIntersecting).map((e) => pieces.find((p) => p.el === e.target)!).filter(Boolean);
 			entering.sort((a, b) => a.el.getBoundingClientRect().top - b.el.getBoundingClientRect().top);
-			entering.forEach((p, i) => { io.unobserve(p.el); spawn(p, i * 70); });
+			const density = firstBatchDone ? 0.55 : 1;
+			if (entering.length) firstBatchDone = true;
+			entering.forEach((p, i) => { io.unobserve(p.el); spawn(p, i * 70, density); });
 		}, { rootMargin: '0px 0px -6% 0px', threshold: 0.12 });
 		pieces.forEach((p) => io.observe(p.el));
 
@@ -139,13 +165,19 @@
 			const w = window.innerWidth, h = window.innerHeight;
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 			ctx.clearRect(0, 0, w, h);
+			const rects = new Map<Piece, DOMRect>();
+			const rectOf = (p: Piece) => {
+				let r = rects.get(p);
+				if (!r) { r = p.el.getBoundingClientRect(); rects.set(p, r); }
+				return r;
+			};
 
 			// Scaffold outline while a block is being built, fading out after it appears.
 			for (const p of pieces) {
 				const target = p.total && !p.built && p.arrived > 0 ? 1 : 0;
 				p.outline += (target - p.outline) * 0.18;
 				if (p.outline > 0.02) {
-					const r = p.el.getBoundingClientRect();
+					const r = rectOf(p);
 					if (r.bottom < 0 || r.top > h) continue;
 					ctx.globalAlpha = 0.5 * p.outline;
 					ctx.strokeStyle = p.color;
@@ -160,7 +192,7 @@
 				const c = cursors[i];
 				const t = now - c.t0;
 				if (t < 0) continue;
-				const r = c.piece.el.getBoundingClientRect();
+				const r = rectOf(c.piece);
 				const tx = r.left + c.fx * r.width;
 				const ty = r.top + c.fy * Math.min(r.height, h);
 				let x: number, y: number, alpha = 1;
@@ -192,13 +224,8 @@
 				}
 
 				ctx.globalAlpha = alpha;
-				ctx.setTransform(dpr * c.scale, 0, 0, dpr * c.scale, x * dpr, y * dpr);
-				ctx.fillStyle = c.color;
-				ctx.fill(ARROW);
-				ctx.lineWidth = 1.1;
-				ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-				ctx.stroke(ARROW);
-				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				const size = SPRITE_PX * c.scale;
+				ctx.drawImage(spriteFor(c.color), x - 1.5 * c.scale, y - 1.5 * c.scale, size, size);
 			}
 			ctx.globalAlpha = 1;
 

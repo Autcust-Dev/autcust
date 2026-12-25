@@ -14,13 +14,16 @@ export interface Props {
 // Always build absolute URLs on the real domain (not *.workers.dev or with tracking query strings).
 const site = Astro.site ?? new URL(Astro.url.origin);
 
+// Pages without their own preview image use the 1200×630 site card, so every shared link gets a
+// large preview (WhatsApp, X, Facebook, Discord, LinkedIn).
+const usingDefaultImage = !Astro.props.image;
 const {
   title,
   description,
-  image = "/logo.png",
-  imageAlt = "Autcust",
-  imageWidth,
-  imageHeight,
+  image = "/og/autcust.png",
+  imageAlt = usingDefaultImage ? "Autcust: apps and software for Android, Windows, Linux and the web" : "Autcust",
+  imageWidth = usingDefaultImage ? 1200 : undefined,
+  imageHeight = usingDefaultImage ? 630 : undefined,
   canonicalUrl = new URL(Astro.url.pathname, site).href,
   type = "website",
   noindex = false,

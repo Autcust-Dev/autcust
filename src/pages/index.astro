@@ -3,6 +3,7 @@ import SEO from '../components/SEO.astro';
 import '../styles/global.css';
 import { db } from '../lib/firebase';
 import AppLink from '../components/AppLink.astro';
+import { applyDesignSystem } from '../lib/designSystem';
 
 let homeHtml = `<h1 style="font-size: 3.5rem; margin-bottom: 1.5rem;">Autcust</h1>`;
 let policies: any[] = [];
@@ -37,8 +38,8 @@ try {
 <html lang="en">
 	<head>
 		<SEO 
-			title="Autcust"
-			description="Autcust Portfolio and Policies"
+			title="Autcust: Apps and Software for Android, Windows, Linux and the Web"
+			description="Autcust Holdings builds fast, simple apps and software for Android, Windows, Linux and the web, including TorrentX, TorrentXDesk and Copy Max."
 		/>
 		<style>
 			.hamburger-menu {
@@ -48,8 +49,26 @@ try {
 				z-index: 1000;
 			}
 
+			/* Hidden visually but still focusable, so the menu works from the keyboard (Tab, then Space). */
 			#menu-toggle {
-				display: none;
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				opacity: 0;
+				margin: 0;
+				pointer-events: none;
+			}
+			#menu-toggle:focus-visible + .menu-icon {
+				outline: var(--focus-ring);
+				outline-offset: 3px;
+			}
+			.sr-only {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip: rect(0 0 0 0);
+				white-space: nowrap;
 			}
 
 			.menu-icon {
@@ -60,7 +79,7 @@ try {
 				background: var(--glass-bg);
 				border: 1px solid var(--border-color);
 				border-radius: 8px;
-				transition: all 0.3s ease;
+				transition: background 0.3s ease;
 				backdrop-filter: blur(10px);
 				-webkit-backdrop-filter: blur(10px);
 			}
@@ -81,13 +100,14 @@ try {
 				padding: 1.25rem;
 				min-width: 280px;
 				max-height: calc(100vh - 100px);
+				max-height: calc(100svh - 100px);
 				overflow-y: auto;
 				-ms-overflow-style: none;  /* IE and Edge */
 				scrollbar-width: none;  /* Firefox */
 				opacity: 0;
 				visibility: hidden;
 				transform: translateY(-10px);
-				transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+				transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.3s;
 				box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
 			}
 
@@ -103,12 +123,12 @@ try {
 
 			.menu-label {
 				display: block;
-				font-size: 0.75rem;
+				font-size: 0.8125rem;
 				text-transform: uppercase;
 				letter-spacing: 1px;
 				color: var(--text-muted);
-				margin-bottom: 0.75rem;
-				padding: 0 0.5rem;
+				margin-bottom: 0.5rem;
+				padding: 0 1rem;
 				font-weight: bold;
 			}
 
@@ -118,13 +138,13 @@ try {
 				text-decoration: none;
 				padding: 0.75rem 1rem;
 				border-radius: 8px;
-				transition: all 0.3s ease;
+				transition: background 0.3s ease, transform 0.3s ease;
 				font-size: 0.95rem;
 				margin-bottom: 0.25rem;
 			}
 
 			.menu-link:hover {
-				background: rgba(255, 255, 255, 0.1);
+				background: rgb(var(--cream-rgb) / 0.1);
 				transform: translateX(4px);
 			}
 			
@@ -133,13 +153,27 @@ try {
 				background: var(--border-color);
 				margin: 1rem 0;
 			}
+
+		</style>
+		<style is:global>
+			/* Global because the home content comes from Firestore (scoped styles don't reach it).
+			   Nothing scrolls sideways: the home headings scale down on narrow screens. */
+			.home-content h1 { font-size: clamp(2.1rem, 9vw, 3.5rem); overflow-wrap: break-word; }
+			.home-content h2 { font-size: clamp(1.7rem, 6.5vw, 2.5rem); overflow-wrap: break-word; }
+			.home-main { max-width: 1000px; padding: 2rem; margin: auto; }
+			.home-content { padding: 4rem 1rem; margin-bottom: 2rem; }
+			@media (max-width: 560px) {
+				.home-main { padding: 1rem 0.25rem; }
+				.home-content { padding: 3rem 0.25rem; }
+			}
 		</style>
 	</head>
-	<body style="margin: 0; position: relative; padding: 2rem 1rem; min-height: 100vh; display: flex; flex-direction: column;">
+	<body style="margin: 0; position: relative; padding: 2rem 1rem; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column;">
 		<nav class="hamburger-menu">
-			<input type="checkbox" id="menu-toggle" />
+			<input type="checkbox" id="menu-toggle" aria-label="Menu" />
 			<label for="menu-toggle" class="menu-icon">
-				<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+				<span class="sr-only">Menu</span>
+				<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 					<line x1="3" y1="12" x2="21" y2="12"></line>
 					<line x1="3" y1="6" x2="21" y2="6"></line>
 					<line x1="3" y1="18" x2="21" y2="18"></line>
@@ -181,8 +215,8 @@ try {
 			</div>
 		</nav>
 
-		<main class="container text-center" style="max-width: 1000px; padding: 2rem; margin: auto;">
-			<div style="padding: 4rem 1rem; margin-bottom: 2rem;" set:html={homeHtml}></div>
+		<main class="container text-center home-main">
+			<div class="home-content" set:html={applyDesignSystem(homeHtml)}></div>
 
 		</main>
 

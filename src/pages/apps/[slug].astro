@@ -2,6 +2,7 @@
 import SEO from '../../components/SEO.astro';
 import '../../styles/global.css';
 import { db } from '../../lib/firebase';
+import { applyDesignSystem, contentDescription } from '../../lib/designSystem';
 
 const { slug } = Astro.params;
 if (!slug) {
@@ -33,7 +34,8 @@ if (!appData) {
 	return Astro.redirect('/404');
 }
 
-const htmlContent = appData.content;
+const htmlContent = applyDesignSystem(appData.content);
+const pageDescription = contentDescription(appData.content) ?? `Information about ${appData.name}.`;
 const updatedDate = appData.updatedAt ? new Date(appData.updatedAt).toDateString() : 'N/A';
 ---
 
@@ -41,7 +43,7 @@ const updatedDate = appData.updatedAt ? new Date(appData.updatedAt).toDateString
 	<head>
 		<SEO 
 			title={`${appData.name} | Autcust`}
-			description={`Information about ${appData.name}.`}
+			description={pageDescription}
 			type="article"
 		/>
 	</head>

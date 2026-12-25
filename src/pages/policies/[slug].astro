@@ -2,6 +2,7 @@
 import SEO from '../../components/SEO.astro';
 import '../../styles/global.css';
 import { db } from '../../lib/firebase';
+import { applyDesignSystem, contentDescription } from '../../lib/designSystem';
 
 const { slug } = Astro.params;
 if (!slug) {
@@ -33,7 +34,8 @@ if (!policy) {
 	return Astro.redirect('/404');
 }
 
-const htmlContent = policy.content;
+const htmlContent = applyDesignSystem(policy.content);
+const pageDescription = contentDescription(policy.content) ?? `Read the ${policy.title} for Autcust.`;
 const updatedDate = new Date(policy.date).toDateString();
 ---
 
@@ -41,7 +43,7 @@ const updatedDate = new Date(policy.date).toDateString();
 	<head>
 		<SEO 
 			title={`${policy.title} | Autcust`}
-			description={`Read the ${policy.title} for Autcust.`}
+			description={pageDescription}
 			type="article"
 		/>
 	</head>

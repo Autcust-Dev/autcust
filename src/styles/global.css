@@ -3,15 +3,19 @@
 :root {
   --bg-dark: #000000;
   --bg-gradient: none;
-  --text-main: #ffffff;
-  --text-muted: rgba(255, 255, 255, 0.7);
+  /* Every neutral is tinted with the cream accent's hue (~43°), so all shades share one hue. */
+  --cream-rgb: 244 240 230;
+  --text-main: #f9f8f4;
+  --text-muted: rgb(var(--cream-rgb) / 0.72);
   --accent-primary: #f4f0e6;
   /* Paper beige */
   --accent-secondary: #ffffff;
   --border-color: rgba(244, 240, 230, 0.2);
-  --glass-bg: rgba(255, 255, 255, 0.05);
-  --glass-bg-hover: rgba(255, 255, 255, 0.1);
+  --glass-bg: rgb(var(--cream-rgb) / 0.05);
+  --glass-bg-hover: rgb(var(--cream-rgb) / 0.09);
   --font-main: 'Lora', serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --focus-ring: 2px solid var(--accent-primary);
 }
 
 * {
@@ -23,7 +27,6 @@
 body {
   background: var(--bg-dark);
   background-image: var(--bg-gradient);
-  background-attachment: fixed;
   color: var(--text-main);
   font-family: var(--font-main);
   line-height: 1.7;
@@ -31,6 +34,50 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
+  min-height: 100svh;
+  overflow-x: clip;
+}
+
+/* Keep the focus ring: a clear outline for keyboard users on everything focusable. */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: rgb(var(--cream-rgb) / 0.28);
+  color: #ffffff;
+}
+
+/* Buttons on one line: labels never wrap, on any page (including Firestore-stored pages). */
+button, .btn, .btn-huge, .btn-primary, .back-button {
+  white-space: nowrap;
+}
+
+/* Slashed zeros in code, so 0 and O can't be confused. */
+code, kbd, pre, samp, .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero;
+  font-feature-settings: "zero" 1;
+}
+
+/* Highlights stick out: the background extends slightly past the text, even across line breaks. */
+mark {
+  background: rgb(var(--cream-rgb) / 0.22);
+  color: inherit;
+  padding: 0.05em 0.25em;
+  margin: 0 -0.25em;
+  border-radius: 0.25em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Hang the quote marks: the opening quote sits in the margin so the text itself lines up. */
+blockquote {
+  hanging-punctuation: first last;
+}
+@supports not (hanging-punctuation: first) {
+  blockquote { text-indent: -0.42em; }
 }
 
 /* Typography */
@@ -51,7 +98,7 @@ h1 {
   background: linear-gradient(135deg, #ffffff 0%, var(--accent-primary) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  text-shadow: 0 4px 24px rgba(255, 255, 255, 0.1);
+  text-shadow: 0 4px 24px rgb(var(--cream-rgb) / 0.1);
 }
 
 h2 {
@@ -66,7 +113,7 @@ p {
 a {
   color: var(--accent-primary);
   text-decoration: none;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 a:hover {
@@ -109,20 +156,16 @@ a:hover {
 /* Components */
 .glass-panel {
   background: var(--glass-bg);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
   border: 1px solid var(--border-color);
   border-radius: 20px;
   padding: 3rem;
-  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.4s ease, box-shadow 0.4s ease, background 0.4s ease;
+  transition: border-color 0.4s ease, background 0.4s ease;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
 }
 
 .glass-panel:hover {
-  transform: translateY(-4px);
   background: var(--glass-bg-hover);
-  border-color: rgba(255, 255, 255, 0.15);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
+  border-color: rgb(var(--cream-rgb) / 0.3);
 }
 
 .btn {
@@ -134,10 +177,11 @@ a:hover {
   font-weight: 600;
   letter-spacing: 0.5px;
   box-shadow: 0 4px 15px rgba(244, 240, 230, 0.4);
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgb(var(--cream-rgb) / 0.1);
   cursor: pointer;
   text-shadow: none;
+  white-space: nowrap;
+  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.3s ease, background 0.3s ease;
 }
 
 .btn:hover {
@@ -145,7 +189,7 @@ a:hover {
   box-shadow: 0 8px 25px rgba(244, 240, 230, 0.6);
   color: #000000;
   background: #ffffff;
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: rgb(var(--cream-rgb) / 0.3);
 }
 
 .btn-huge {
@@ -161,10 +205,11 @@ a:hover {
   font-weight: 700;
   letter-spacing: 0.5px;
   box-shadow: 0 8px 25px rgba(244, 240, 230, 0.4);
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.3s ease, background 0.3s ease;
+  border: 1px solid rgb(var(--cream-rgb) / 0.1);
   cursor: pointer;
   text-decoration: none;
+  white-space: nowrap;
   width: 100%;
   max-width: 450px;
   margin: 0 auto 1.5rem;
@@ -265,7 +310,7 @@ a:hover {
   display: flex;
   align-items: center;
   padding: 1.25rem 1.75rem;
-  background: rgba(255, 255, 255, 0.02);
+  background: rgb(var(--cream-rgb) / 0.02);
   border: 1px solid var(--border-color);
   border-radius: 12px;
   color: var(--text-main);
@@ -274,7 +319,7 @@ a:hover {
 }
 
 .policy-list li a:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--cream-rgb) / 0.06);
   border-color: var(--accent-primary);
   transform: translateX(6px);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
@@ -284,7 +329,12 @@ a:hover {
 .divider {
   border: 0;
   height: 1px;
-  background: linear-gradient(to right, transparent, var(--border-color), transparent);
+  background: linear-gradient(to right,
+    rgb(var(--cream-rgb) / 0) 0%, rgb(var(--cream-rgb) / 0.01) 8%, rgb(var(--cream-rgb) / 0.035) 15%,
+    rgb(var(--cream-rgb) / 0.075) 22%, rgb(var(--cream-rgb) / 0.12) 30%, rgb(var(--cream-rgb) / 0.165) 38%,
+    rgb(var(--cream-rgb) / 0.2) 50%, rgb(var(--cream-rgb) / 0.165) 62%, rgb(var(--cream-rgb) / 0.12) 70%,
+    rgb(var(--cream-rgb) / 0.075) 78%, rgb(var(--cream-rgb) / 0.035) 85%, rgb(var(--cream-rgb) / 0.01) 92%,
+    rgb(var(--cream-rgb) / 0) 100%);
   margin: 3rem 0;
 }
 
@@ -339,6 +389,7 @@ a:hover {
   grid-template-columns: 260px 1fr;
   gap: 2.5rem;
   min-height: 80vh;
+  min-height: 80svh;
 }
 
 .admin-sidebar {
@@ -358,7 +409,7 @@ a:hover {
 
 .admin-nav-link:hover,
 .admin-nav-link.active {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--cream-rgb) / 0.06);
   color: var(--text-main);
   transform: translateX(4px);
 }
@@ -408,8 +459,12 @@ a:hover {
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
+.otp-input:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .otp-input:focus {
-  outline: none;
   border-color: var(--accent-primary);
   box-shadow: 0 0 15px rgba(244, 240, 230, 0.3), inset 0 2px 4px rgba(0, 0, 0, 0.1);
   transform: translateY(-2px);
@@ -440,8 +495,12 @@ a:hover {
   font-size: 1rem;
 }
 
+.form-input:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .form-input:focus {
-  outline: none;
   border-color: var(--accent-primary);
   box-shadow: 0 0 10px rgba(244, 240, 230, 0.2);
 }
@@ -521,5 +580,14 @@ a:hover {
     width: 45px;
     height: 55px;
     font-size: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

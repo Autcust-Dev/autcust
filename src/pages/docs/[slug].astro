@@ -2,6 +2,7 @@
 import SEO from '../../components/SEO.astro';
 import '../../styles/global.css';
 import { db } from '../../lib/firebase';
+import { applyDesignSystem, contentDescription } from '../../lib/designSystem';
 import BackButton from '../../components/BackButton.astro';
 
 const { slug } = Astro.params;
@@ -34,14 +35,15 @@ if (!docData) {
 	return Astro.redirect('/404');
 }
 
-const htmlContent = docData.content;
+const htmlContent = applyDesignSystem(docData.content);
+const pageDescription = contentDescription(docData.content) ?? `Information about ${docData.title}.`;
 ---
 
 <html lang="en">
 	<head>
 		<SEO 
 			title={`${docData.title} | Autcust`}
-			description={`Information about ${docData.title}.`}
+			description={pageDescription}
 			type="article"
 		/>
 	</head>
